@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DEVICE_DOOR</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+
+<style>
+:root{ --box-bg: #000; --box-border: #fff; --box-text: #fff; }
+
+* {
+    box-sizing: border-box;
+    image-rendering: pixelated;
+
+    /* No seleccionar texto */
+    user-select: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+
+    /* No arrastrar imágenes */
+    -webkit-user-drag: none;
+}
+
+html, body {
+    margin:0;
+    padding:0;
+    width:100%;
+    height:100%;
+    background:#000;
+    overflow:hidden;
+    font-family: 'VT323', monospace;
+    cursor: none;
+}
+
+/* Sistema de Escenas */
+#gameContainer {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+.scene {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+
+.scene.active {
+    display: flex;
+}
+
+/* Vista Puerta */
+#doorView img {
+    width: 300px;
+    cursor: pointer;
+    image-rendering: pixelated;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+/* Vista Habitación */
+#stage {
+    position:relative;
+    width:100vw;
+    height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+}
+
+#roomWrap {
+    position:relative;
+    aspect-ratio: 1057 / 828;
+    width: min(100%, calc(100vh * 1057 / 828));
+    height: min(100%, calc(100vw * 828 / 1057));
+}
+
+#roomImg {
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    user-select:none;
+    -webkit-user-select:none;
+    pointer-events:none;
+    image-rendering: pixelated;
+    -webkit-user-drag: none;
+}
+
+#drawerHotspot {
+    position:absolute;
+    left:25.35%;
+    top:35.27%;
+    width:15.14%;
+    height:15.45%;
+    cursor:none;
+}
+
+#computerHotspot{
+    position:absolute;
+    left:10%;
+    top:73%;
+    width:12%;
+    height:22%;
+    cursor:none;
+}
+
+#bedHotspot{
+    position:absolute;
+    left:80%;
+    top:53%;
+    width:12%;
+    height:22%;
+    cursor:none;
+}
+
+/* Estilo caja Undertale */
+#dialogueLayer {
+    position:absolute;
+    left: 5%;
+    bottom: 5%;
+    width: 90%;
+    display:none;
+    z-index: 500;
+}
+
+#dialogueLayer.visible {
+    display:block;
+}
+
+#dialogueBox {
+    background: var(--box-bg);
+    border: 4px solid var(--box-border);
+    padding: 20px;
+    min-height: 150px;
+}
+
+#dialogueText {
+    color: var(--box-text);
+    font-family: 'VT323', monospace;
+    font-size: 32px;
+    line-height: 1.2;
+    white-space: pre-wrap;
+}
+
+/* Opciones */
+#choiceBox {
+    position:absolute;
+    right: 40px;
+    bottom: 20px;
+    display:none;
+    flex-direction:column;
+    gap: 5px;
+    font-family: 'VT323', monospace;
+    font-size: 32px;
+}
+
+#choiceBox.show {
+    display:flex;
+}
+
+.choiceOption {
+    color:#fff;
+    padding-left: 25px;
+    position:relative;
+}
+
+.choiceSoul {
+    position:absolute;
+    left: 0;
+    top: 5px;
+    width: 14px;
+    height: 14px;
+    background-image:url('assets/heart.png');
+    background-size:contain;
+    display:none;
+}
+
+.choiceOption.selected .choiceSoul {
+    display:block;
+}
+
+#heartCursor {
+    position:fixed;
+    width:22px;
+    height:22px;
+    pointer-events:none;
+    z-index: 99999;
+    transform: translate(-50%, -50%);
+    background-image: url('assets/heart.png');
+    background-size: contain;
+    background-repeat: no-repeat;
+    image-rendering: pixelated;
+}
+</style>
+</head>
+<body>
+
+<div id="gameContainer">
+  <!-- Escena 1: Puerta -->
+  <div id="doorView" class="scene active">
+    <img src="assets/door.png" id="doorBtn" alt="puerta">
+  </div>
+
+  <!-- Escena 2: Habitación -->
+  <div id="roomView" class="scene">
+    <div id="stage">
+      <div id="roomWrap">
+        <img id="roomImg" src="assets/room.png" alt="habitación" draggable="false">
+        <div id="drawerHotspot"></div>
+        <div id="computerHotspot"></div>
+        <div id="bedHotspot"></div>
+        <div id="dialogueLayer">
+          <div id="dialogueBox">
+            <div id="dialogueText"></div>
+            <div id="choiceBox">
+              <div class="choiceOption" data-choice="si"><span class="choiceSoul"></span>Si</div>
+              <div class="choiceOption" data-choice="no"><span class="choiceSoul"></span>No</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="heartCursor"></div>
+
+<audio id="bgMusic" src="assets/1225am.mp3" loop preload="auto"></audio>
+<audio id="astralDisc" src="assets/astral_disc.mp3" loop preload="auto"></audio>
+<audio id="blipGeneric" src="assets/generic2_voice.mp3" preload="auto"></audio>
+<audio id="blipAsriel" src="assets/asriel_voice.mp3" preload="auto"></audio>
+
+<script>
+(function(){
+  "use strict";
+
+  const heartCursor = document.getElementById('heartCursor');
+  window.addEventListener('mousemove', (e)=>{
+    heartCursor.style.left = e.clientX + 'px';
+    heartCursor.style.top = e.clientY + 'px';
+  });
+
+  const doorBtn = document.getElementById('doorBtn');
+  const doorView = document.getElementById('doorView');
+  const roomView = document.getElementById('roomView');
+  const bgMusic = document.getElementById('bgMusic'), astralDisc = document.getElementById('astralDisc');
+  const blipGeneric = document.getElementById('blipGeneric'), blipAsriel = document.getElementById('blipAsriel');
+  bgMusic.volume = 0.55; astralDisc.volume = 0.0;
+
+  // Transición y arranque de música
+doorBtn.addEventListener('click', () => {
+    bgMusic.play().catch(()=>{});
+
+    doorView.classList.remove('active');
+    roomView.classList.add('active');
+
+    document.title = "(Es un día hermoso ahí fuera)";
+});
+
+  let astralFadeInterval = null, bgFadeInterval = null;
+  function fadeInAstral(){ if(astralFadeInterval) clearInterval(astralFadeInterval); astralDisc.currentTime = 0; astralDisc.play().catch(()=>{}); let v = 0; astralFadeInterval = setInterval(()=>{ v += 0.04; if(v >= 0.5){ v=0.5; clearInterval(astralFadeInterval); } astralDisc.volume = v; }, 120); }
+  function fadeOutAstral(){ if(astralFadeInterval) clearInterval(astralFadeInterval); let v = astralDisc.volume; astralFadeInterval = setInterval(()=>{ v -= 0.05; if(v <= 0){ v=0; astralDisc.pause(); clearInterval(astralFadeInterval); } astralDisc.volume = v; }, 120); }
+  function fadeOutBg(){ if(bgFadeInterval) clearInterval(bgFadeInterval); let v = bgMusic.volume; bgFadeInterval = setInterval(()=>{ v -= 0.05; if(v <= 0){ v=0; bgMusic.pause(); clearInterval(bgFadeInterval); } bgMusic.volume = v; }, 120); }
+  function fadeInBg(){ if(bgFadeInterval) clearInterval(bgFadeInterval); bgMusic.play().catch(()=>{}); let v = bgMusic.volume; bgFadeInterval = setInterval(()=>{ v += 0.05; if(v >= 0.55){ v=0.55; clearInterval(bgFadeInterval); } bgMusic.volume = v; }, 120); }
+
+  const dialogueLayer = document.getElementById('dialogueLayer'), dialogueText = document.getElementById('dialogueText');
+  const choiceBox = document.getElementById('choiceBox'), choiceOptions = Array.from(document.querySelectorAll('.choiceOption'));
+  const drawerHotspot = document.getElementById('drawerHotspot');
+  const computerHotspot = document.getElementById('computerHotspot');
+  const bedHotspot = document.getElementById('bedHotspot');
+
+  let typing = false, currentTypeToken = null, queue = [], onQueueDone = null, activeBlip = blipGeneric, choiceMode = false, choiceIndex = 0, sequenceActive = false;
+
+  function showBox(){ dialogueLayer.classList.add('visible'); }
+  function hideBox(){ dialogueLayer.classList.remove('visible'); choiceBox.classList.remove('show'); }
+
+  function typeLine(line, callback){
+    typing = true; dialogueText.textContent = ''; let i = 0;
+    const token = {cancelled:false}; currentTypeToken = token;
+    function step(){
+      if(token.cancelled) return;
+      if(i < line.length){
+        const ch = line[i]; dialogueText.textContent += ch;
+        if(ch !== ' ' && ch !== '\n'){ try{ activeBlip.currentTime = 0; activeBlip.play().catch(()=>{}); }catch(e){} }
+        i++; setTimeout(step, 32);
+      } else { typing = false; if(callback) callback(); }
+    }
+    step();
+  }
+
+  function advanceQueue(){
+    if(typing){ if(currentTypeToken) currentTypeToken.cancelled = true; typing = false; dialogueText.textContent = queue.__currentFull; return; }
+    if(queue.length === 0){ sequenceActive = false; if(onQueueDone){ const cb = onQueueDone; onQueueDone = null; cb(); } else { hideBox(); } return; }
+    const nextLine = queue.shift(); queue.__currentFull = nextLine; showBox(); typeLine(nextLine, ()=>{});
+  }
+
+  function startQueue(lines, doneCallback){ queue = lines.slice(); onQueueDone = doneCallback || null; sequenceActive = true; advanceQueue(); }
+
+  function showChoice(onYes, onNo){
+    choiceMode = true; choiceIndex = 0; choiceBox.classList.add('show');
+    function updateVisual(){ choiceOptions.forEach((opt, idx)=> opt.classList.toggle('selected', idx === choiceIndex)); }
+    updateVisual();
+    window.addEventListener('keydown', function keyH(e){
+      if(e.code === 'ArrowUp' || e.code === 'ArrowLeft'){ choiceIndex = 0; updateVisual(); }
+      else if(e.code === 'ArrowDown' || e.code === 'ArrowRight'){ choiceIndex = 1; updateVisual(); }
+      else if(e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ'){ e.preventDefault(); window.removeEventListener('keydown', keyH); choiceBox.classList.remove('show'); choiceMode = false; (choiceIndex === 0 ? onYes() : onNo()); }
+    });
+  }
+
+  dialogueLayer.addEventListener('click', () => { if(sequenceActive && !choiceMode) advanceQueue(); });
+  window.addEventListener('keydown', (e)=>{ if(sequenceActive && !choiceMode && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyZ')){ e.preventDefault(); advanceQueue(); } });
+
+  drawerHotspot.addEventListener('click', ()=>{
+    if(sequenceActive) return;
+    activeBlip = blipGeneric;
+    startQueue(["* (Parece que hay algunas cartas de amor no enviadas en este cajón.)", "* (No hay nadie viendo, ¿leerlas?)"], ()=>{
+      showChoice(
+        ()=>{ startQueue(["* (Empezaste a leer los contenidos de la primera carta que encuentras...)"], ()=>{
+            activeBlip = blipAsriel; fadeOutBg(); fadeInAstral();
+            startQueue(["\"Querida December.","En tres dias se supone que debo ir a la universidad y abandonar este pueblo, pero...","Hay algo que no sale de mis pensamientos, es algo que se agita dentro de mi mismo cada que reviso ese papel con tu rostro,","es un sentimiento que no me dejara solo nunca, por que la unica forma de saciarlo seria poder verte sonriendo una vez mas.","Se supone que tendria que ya superarte, que ya tendria que haber madurado,","pero cada noche en la que cierro mis ojos, no puedo evitar pensar en los horrores que vivi en ese año.","Te extraño tanto de verdad, y ojala haber podido estar mas tiempo contigo,","por que no me di cuenta de lo tanto que te iba a extrañar si te perdia.","Solo puedo culparme a mi mismo por el dolor que cause y que causare,","por que fue mi culpa que segui el juego con lo de ser \"heroes\".","Tanto fantasie con ser heroes cada que veia esas caricaturas con tu sonrisa y risas a mi lado en las epocas con nuestra inocencia y infancia intactas,","pero cuando llego el momento en el que debia ser uno, no pude ser nada mas que un fraude que cayo ante las lagrimas al pensar que te perdio,","las lagrimas de una estrella caida.","Dicen que nuestras almas y esperanzas son como estrellas,","pero no pude sostenerme cuerdo en el momento que las cosas se quedaron silenciosas y los pensamientos llenaron ese vacio,","por eso solo soy una estrella caida, sin ningun arreglo mas que parchear con la sonrisa de cada dia esos pensamientos malos en los que tu rostro aparecen.","Sin duda solo soy un lloron patetico, por que no pude progresar nada en mi duelo contra tu recuerdo,","solo termine enfrentandome a mi mismo internamente, contra mi estrella de esperanza; la termine apagando.","Nunca leeras esto, pero solo quisiera que supieras... que te sigo amando.","Atentamente,\nAsriel Dreemurr\ntu \"mejor amigo\"."], ()=>{ fadeOutAstral(); fadeInBg(); hideBox(); sequenceActive = false; });
+          }); 
+        },
+        ()=>{ activeBlip = blipGeneric; startQueue(["* (Seguramente hay algo mas interesante alrededor.)"], ()=>{ hideBox(); sequenceActive = false; }); }
+      );
+    });
+  });
+
+
+  computerHotspot.addEventListener('click', ()=>{
+    if(sequenceActive) return;
+    activeBlip = blipGeneric;
+    startQueue([
+      '* (La sesión está iniciada en el foro de Hometown.)',
+      '* (La aplicación tiene una notificación.)',
+      '* "¡Han pasado 1095 días desde que publicaste este post!"',
+      "* (El post incluye una selfie de Asriel en QC's, se puede ver en uno de los lados la camisa de Dess puesta sobre la mesa.)",
+      '* "Se piensa que voy a pagar la cena yo, JAJAJASJDJAF"'
+    ], ()=>{ hideBox(); sequenceActive = false; });
+  });
+
+  bedHotspot.addEventListener('click', ()=>{
+    if(sequenceActive) return;
+    activeBlip = blipGeneric;
+    startQueue(['* (Tu cama.)'], ()=>{ hideBox(); sequenceActive = false; });
+  });
+    /* Código secreto: 1-2-2-5 */
+
+  const secretCode = ['Digit1', 'Digit2', 'Digit2', 'Digit5'];
+  let secretProgress = 0;
+  let secretActivated = false;
+
+  window.addEventListener('keydown', (e) => {
+
+    // Ignorar si ya fue activado
+    if (secretActivated) return;
+
+    // Ignorar si hay un diálogo abierto
+    if (sequenceActive || choiceMode) return;
+
+    if (e.code === secretCode[secretProgress]) {
+
+      secretProgress++;
+
+      // Código completado
+      if (secretProgress >= secretCode.length) {
+
+        secretActivated = true;
+        secretProgress = 0;
+
+        activeBlip = blipGeneric;
+
+        startQueue([
+          "* (Sentiste algo extraño en tu alma...)",
+          "* (Es como si...)",
+          "U2VudGlzdGUgYWxndWllbiBlbnRyYXIgZW4gbGEgaGFiaXRhY2lvbi4gRXN0YSBwZXJmZWN0YW1lbnRlLCBqdXN0byBlbiBlbCBhbmd1bG8gcGVyZmVjdG8uLi4gZnVlcmEgZGUgdHUgdmlzaW9uLiBTZSBxdWVkbyBtaXJhbmRvdGUgZHVyYW50ZSB1bm9zIGluc3RhbnRlcyB5IGEgS3JpcyBkdXJtaWVuZG8gZW4gc3UgY2FtYS4KRXMgdW5hIG1pcmFkYSBwZW5ldHJhbnRlLiBBbnRlcyBkZSBpcnNlLi4uIHNlbnRpc3RlIHBhc2FyIHBvciB0dSBtZW50ZToKIjU5ODIiLg=="
+        ], ()=>{
+          hideBox();
+          sequenceActive = false;
+        });
+
+      }
+
+    } else {
+
+      // Si se presiona una tecla incorrecta se reinicia
+      secretProgress = (e.code === secretCode[0]) ? 1 : 0;
+
+    }
+
+  });
+})();
+document.addEventListener('dragstart', (e) => {
+    e.preventDefault();
+});
+</script>
+</body>
+</html>
